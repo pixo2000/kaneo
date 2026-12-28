@@ -2978,6 +2978,13 @@
 			"deleteConfirmDescription": "Dadurch wird das Projekt und alle zugehörigen Daten dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
 			"deletedToast": "Projekt gelöscht",
 			"deleteProject": "Projekt löschen",
+			"archivedProjects": "Archivierte Projekte",
+			"archiveProject": "Projekt archivieren",
+			"unarchiveProject": "Projekt wiederherstellen",
+			"archivedToast": "Projekt archiviert",
+			"unarchivedToast": "Projekt wiederhergestellt",
+			"archiveError": "Projekt konnte nicht archiviert werden",
+			"unarchiveError": "Projekt konnte nicht wiederhergestellt werden",
 			"switcherLabel": "Projekt oder Ansicht wechseln"
 		},
 		"search": {

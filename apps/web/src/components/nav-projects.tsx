@@ -23,6 +23,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
+  Archive,
+  ArchiveRestore,
   ChevronRight,
   Folder,
   Forward,
@@ -60,8 +62,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import icons from "@/constants/project-icons";
+import useArchiveProject from "@/hooks/mutations/project/use-archive-project";
 import useDeleteProject from "@/hooks/mutations/project/use-delete-project";
 import useReorderProjects from "@/hooks/mutations/project/use-reorder-projects";
+import useUnarchiveProject from "@/hooks/mutations/project/use-unarchive-project";
 import useGetProjects from "@/hooks/queries/project/use-get-projects";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useBoardHoverPrefetch } from "@/hooks/use-board-hover-prefetch";
@@ -131,16 +135,23 @@ export function NavProjects() {
     },
     true,
   );
+  const { data: projectsIncludingArchived } = useGetProjects({
+    workspaceId: workspace?.id || "",
+    includeArchived: true,
+  });
   const queryClient = useQueryClient();
+  const archiveProject = useArchiveProject();
   const { mutateAsync: deleteProject } = useDeleteProject();
   const reorderProjects = useReorderProjects();
+  const unarchiveProject = useUnarchiveProject();
   const { canCreateProjects, canDeleteProjects, canUpdateProjects } =
     useWorkspacePermission();
   const canCreate = canCreateProjects();
   const canDeleteProject = canDeleteProjects();
+  const canUpdateProject = canUpdateProjects();
   // Matches the API, which gates /project/reorder on `project: ["update"]`
   // alone — not the create+update+delete bundle.
-  const canReorder = canUpdateProjects();
+  const canReorder = canUpdateProject;
   const navigate = useNavigate();
   const boardHoverPrefetch = useBoardHoverPrefetch(workspace?.id ?? "");
   const { workspaceId: currentWorkspaceId, projectId: currentProjectId } =
@@ -162,6 +173,8 @@ export function NavProjects() {
   const draggingProject = projects?.find(
     (project) => project.id === draggingProjectId,
   );
+  const archivedProjects =
+    projectsIncludingArchived?.filter((project) => project.archivedAt) ?? [];
 
   const isCurrentProject = (projectId: string) => {
     return (
@@ -361,6 +374,43 @@ export function NavProjects() {
                                   {t("navigation:projectList.projectSettings")}
                                 </span>
                               </DropdownMenuItem>
+                              {canUpdateProject && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    className="h-7 items-start cursor-pointer text-sm"
+                                    onClick={() =>
+                                      archiveProject.mutate(
+                                        {
+                                          id: project.id,
+                                          workspaceId: workspace.id,
+                                        },
+                                        {
+                                          onSuccess: () =>
+                                            toast.success(
+                                              t(
+                                                "navigation:projectList.archivedToast",
+                                              ),
+                                            ),
+                                          onError: () =>
+                                            toast.error(
+                                              t(
+                                                "navigation:projectList.archiveError",
+                                              ),
+                                            ),
+                                        },
+                                      )
+                                    }
+                                  >
+                                    <Archive className="text-muted-foreground" />
+                                    <span>
+                                      {t(
+                                        "navigation:projectList.archiveProject",
+                                      )}
+                                    </span>
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                               {canDeleteProject && (
                                 <>
                                   <DropdownMenuSeparator />
@@ -404,6 +454,104 @@ export function NavProjects() {
           </CollapsiblePanel>
         </SidebarGroup>
       </Collapsible>
+
+      {archivedProjects.length > 0 && (
+        <Collapsible defaultOpen={false} className="group/collapsible">
+          <SidebarGroup className="group-data-[collapsible=icon]:hidden gap-1 p-2 pt-1">
+            <CollapsibleTrigger
+              className="data-panel-open:[&_svg]:rotate-90"
+              render={
+                <SidebarGroupLabel className="h-7 cursor-pointer justify-start gap-1 px-0 text-sidebar-accent-foreground" />
+              }
+            >
+              <span>{t("navigation:projectList.archivedProjects")}</span>
+              <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60 transition-transform duration-200" />
+            </CollapsibleTrigger>
+            <CollapsiblePanel className="-m-1 p-1">
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5">
+                  {archivedProjects.map((project) => {
+                    const ProjectIcon =
+                      icons[project.icon as keyof typeof icons] || icons.Layout;
+
+                    return (
+                      <SidebarMenuItem key={project.id}>
+                        <SidebarMenuButton
+                          isActive={isCurrentProject(project.id)}
+                          size="default"
+                          className="h-8 text-sm"
+                          onClick={() => handleProjectClick(project)}
+                        >
+                          <ProjectIcon
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {project.name}
+                          </span>
+                        </SidebarMenuButton>
+                        {canUpdateProject && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <button
+                                  type="button"
+                                  className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-hidden ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground after:-inset-2 after:absolute md:after:hidden [&>svg]:size-4 group-data-[collapsible=icon]:hidden group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-popup-open:opacity-100 peer-data-[active=true]/menu-button:text-sidebar-accent-foreground md:opacity-0"
+                                />
+                              }
+                            >
+                              <MoreHorizontal />
+                              <span className="sr-only">
+                                {t("navigation:sidebar.more")}
+                              </span>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              className="min-w-44 rounded-lg"
+                              side={isMobile ? "bottom" : "right"}
+                              align={isMobile ? "end" : "start"}
+                            >
+                              <DropdownMenuItem
+                                className="h-7 items-start cursor-pointer text-sm"
+                                onClick={() =>
+                                  unarchiveProject.mutate(
+                                    {
+                                      id: project.id,
+                                      workspaceId: workspace.id,
+                                    },
+                                    {
+                                      onSuccess: () =>
+                                        toast.success(
+                                          t(
+                                            "navigation:projectList.unarchivedToast",
+                                          ),
+                                        ),
+                                      onError: () =>
+                                        toast.error(
+                                          t(
+                                            "navigation:projectList.unarchiveError",
+                                          ),
+                                        ),
+                                    },
+                                  )
+                                }
+                              >
+                                <ArchiveRestore className="text-muted-foreground" />
+                                <span>
+                                  {t("navigation:projectList.unarchiveProject")}
+                                </span>
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsiblePanel>
+          </SidebarGroup>
+        </Collapsible>
+      )}
 
       <CreateProjectModal
         open={isCreateProjectModalOpen}

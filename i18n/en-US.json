@@ -2978,6 +2978,13 @@
 			"deleteConfirmDescription": "This will permanently remove the project and all its data. You can't undo this action.",
 			"deletedToast": "Project deleted",
 			"deleteProject": "Delete Project",
+			"archivedProjects": "Archived projects",
+			"archiveProject": "Archive project",
+			"unarchiveProject": "Restore project",
+			"archivedToast": "Project archived",
+			"unarchivedToast": "Project restored",
+			"archiveError": "Couldn't archive project",
+			"unarchiveError": "Couldn't restore project",
 			"switcherLabel": "Switch project or view"
 		},
 		"search": {
